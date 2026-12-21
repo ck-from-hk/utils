@@ -6,9 +6,9 @@ Single-file offline utilities. Everything runs locally in your browser; no file 
 
 ## 工具 Tools
 
-- **HEIC 批次轉換** (`heic/`) — HEIC/HEIF 批次轉 JPG／合併 PDF／逐檔 PDF，支援混合一般圖片。內嵌 libheif（LGPL-3.0）。
+- **HEIC 批次轉換 v0.8rc** (`heic/`) — HEIC/HEIF 批次轉 JPG／合併 PDF／逐檔 PDF，支援混合一般圖片。內嵌 libheif（LGPL-3.0）。
   HEIC/HEIF batch conversion to JPG / merged PDF / per-file PDF, mixed images supported. Embeds libheif (LGPL-3.0).
-- **影片批次轉換** (`video/`) — 手機／相機影片（1080p）轉兼容 MP4＋壓細分享版，桌面平行、手機單線。內嵌 ffmpeg.wasm core（GPL-2.0-or-later）。
+- **影片批次轉換 v0.8rc** (`video/`) — 手機／相機影片（1080p）轉兼容 MP4＋壓細分享版，桌面平行、手機單線。內嵌 ffmpeg.wasm core（GPL-2.0-or-later）。
   Phone/camera video (1080p) to compatible MP4 + compressed share version; desktop parallel, mobile single-thread. Embeds the ffmpeg.wasm core (GPL-2.0-or-later).
 
 ## 結構 Layout
@@ -17,7 +17,9 @@ Single-file offline utilities. Everything runs locally in your browser; no file 
 
 Each tool directory: `index.html` is the ready-to-use single file; `src.html` is the source (Base64 placeholders); `build.sh` / `build.ps1` inject the vendor files (gzip+Base64) into the source; `vendor/` holds third-party JS and licence texts.
 
-註：vendor 嘅 `.wasm` 二進位檔無放入 repo（體積同上載限制）；單檔版已內嵌完整 WASM。自行重建時按各工具 README 所述版本取得對應 wasm 放回 `vendor/` 再行 build script。影片工具網上版因單檔 13.7MB 超過上載限制，`video/index.html` 係 loader，WASM Base64 分件放 `video/parts/`，功能同單檔版一致；離線單檔版用 build script 生成。
+註：vendor 嘅 `.wasm` 二進位檔無放入 repo（體積同上載限制）；單檔版已內嵌完整 WASM。自行重建時按各工具 README 所述版本取得對應 wasm 放回 `vendor/` 再行 build script。影片工具網上版因單檔 13.7MB 超過上載限制，`video/index.html` 係 loader，WASM Base64 分件放 `video/parts/`，功能同單檔版一致。
+
+Loader 版點用：網上直接開網頁即可；本機用就成個 `video/` 資料夾一齊下載，保持 `index.html` 同 `parts/` 結構、唔好改名或搬走 parts，開 `index.html` 即可離線用。手機建議用網上版或 build script 生成嘅離線單檔版。
 
 Note: vendor `.wasm` binaries are not in this repo (size/upload limits); the single-file builds already embed the full WASM. To rebuild, fetch the wasm version named in each tool's README into `vendor/`, then run the build script.
 

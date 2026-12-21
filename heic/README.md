@@ -1,4 +1,4 @@
-# HEIC 批次轉換器（單檔離線版）
+# HEIC 批次轉換器 v0.8rc（單檔離線版）
 
 `dist/heic-batch-offline.html` 是成品：單一 HTML 檔（約 717 KB），
 雙擊以 `file://` 開啟即可，完全離線，不上傳任何檔案。

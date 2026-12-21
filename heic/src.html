@@ -197,6 +197,7 @@ function showEarlyError(msg){
 const LIBHEIF_JS_GZ_B64 = "__LIBHEIF_JS_GZ_B64__";
 const LIBHEIF_WASM_GZ_B64 = "__LIBHEIF_WASM_GZ_B64__";
 const LIBHEIF_VERSION = "1.23.7";
+const APP_VERSION = "0.8rc";
 
 /* ---------- i18n ---------- */
 const I18N = {
@@ -231,7 +232,7 @@ tc:{
   errNoPdf:"沒有可匯出成 PDF 的影像",
   errZipTooBig:"打包內容過大，超出 ZIP 格式上限",
   footPrivacy:"離線運作：解碼與打包都在你的瀏覽器內完成，相片不會離開裝置。",
-  footLib:"HEIC 解碼核心：", footVer:"libheif-js v"+LIBHEIF_VERSION+" 內嵌於本檔"
+  footLib:"HEIC 解碼核心：", footVer:"libheif-js v"+LIBHEIF_VERSION+" 內嵌於本檔 · v"+APP_VERSION
 },
 sc:{
   title:"HEIC 批量转换器",
@@ -264,7 +265,7 @@ sc:{
   errNoPdf:"没有可导出成 PDF 的影像",
   errZipTooBig:"打包内容过大，超出 ZIP 格式上限",
   footPrivacy:"离线运行：解码与打包都在你的浏览器内完成，照片不会离开设备。",
-  footLib:"HEIC 解码核心：", footVer:"libheif-js v"+LIBHEIF_VERSION+" 内嵌于本文件"
+  footLib:"HEIC 解码核心：", footVer:"libheif-js v"+LIBHEIF_VERSION+" 内嵌于本文件 · v"+APP_VERSION
 },
 en:{
   title:"HEIC Batch Converter",
@@ -297,7 +298,7 @@ en:{
   errNoPdf:"No image available for PDF export",
   errZipTooBig:"Package too large for the ZIP format limit",
   footPrivacy:"Works offline: decoding and packaging happen in your browser; photos never leave the device.",
-  footLib:"HEIC decoding core: ", footVer:"libheif-js v"+LIBHEIF_VERSION+" embedded in this file"
+  footLib:"HEIC decoding core: ", footVer:"libheif-js v"+LIBHEIF_VERSION+" embedded in this file · v"+APP_VERSION
 }};
 let lang = "tc";
 try{ const s = localStorage.getItem("heic-lang"); if (I18N[s]) lang = s; }catch(_){}
