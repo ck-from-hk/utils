@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>utils — 單檔離線小工具</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--text:#1a1d21;--muted:#5b6470;--border:#d9dee6;--accent:#2563eb}
+@media(prefers-color-scheme:dark){:root{--bg:#14171b;--card:#1e232a;--text:#e8ecf1;--muted:#9aa6b2;--border:#333c47;--accent:#6ea8fe}}
+*{box-sizing:border-box}
+body{margin:0;font-family:"PingFang HK","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:var(--bg);color:var(--text)}
+main{max-width:720px;margin:0 auto;padding:32px 16px 48px}
+h1{font-size:26px;margin:0 0 6px}
+p.sub{color:var(--muted);margin:0 0 24px;line-height:1.6}
+a.tool{display:block;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px 20px;margin:0 0 14px;text-decoration:none;color:var(--text)}
+a.tool:hover{border-color:var(--accent)}
+a.tool h2{font-size:19px;margin:0 0 6px}
+a.tool p{margin:0;color:var(--muted);line-height:1.6;font-size:14px}
+footer{color:var(--muted);font-size:13px;margin-top:28px;line-height:1.6}
+</style>
+</head>
+<body>
+<main>
+<h1>utils</h1>
+<p class="sub">單檔離線小工具，全部喺瀏覽器本機處理，唔上傳任何檔案。<br>Single-file offline utilities — everything runs locally in your browser.</p>
+<a class="tool" href="heic/">
+<h2>HEIC 批次轉換</h2>
+<p>HEIC/HEIF 批次轉 JPG、合併 PDF、逐檔 PDF，支援混合一般圖片。繁／簡／英。<br>HEIC/HEIF batch to JPG / merged PDF / per-file PDF. TC / SC / EN.</p>
+</a>
+<a class="tool" href="video/">
+<h2>影片批次轉換</h2>
+<p>手機／相機影片（1080p）轉兼容 MP4＋壓細分享版，桌面平行、手機單線。繁／簡／英。<br>Phone/camera video (1080p) to compatible MP4 + share version. TC / SC / EN.</p>
+</a>
+<footer>每個工具都係單一 HTML 檔，可下載離線使用。第三方組件授權見 repo 內各 vendor 目錄。<br>Each tool is a single HTML file you can download for offline use.</footer>
+</main>
+</body>
+</html>
