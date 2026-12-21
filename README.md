@@ -17,7 +17,7 @@ Single-file offline utilities. Everything runs locally in your browser; no file 
 
 Each tool directory: `index.html` is the ready-to-use single file; `src.html` is the source (Base64 placeholders); `build.sh` / `build.ps1` inject the vendor files (gzip+Base64) into the source; `vendor/` holds third-party JS and licence texts.
 
-註：vendor 嘅 `.wasm` 二進位檔無放入 repo（體積同上載限制）；單檔版已內嵌完整 WASM。自行重建時按各工具 README 所述版本取得對應 wasm 放回 `vendor/` 再行 build script。
+註：vendor 嘅 `.wasm` 二進位檔無放入 repo（體積同上載限制）；單檔版已內嵌完整 WASM。自行重建時按各工具 README 所述版本取得對應 wasm 放回 `vendor/` 再行 build script。影片工具網上版因單檔 13.7MB 超過上載限制，`video/index.html` 係 loader，WASM Base64 分件放 `video/parts/`，功能同單檔版一致；離線單檔版用 build script 生成。
 
 Note: vendor `.wasm` binaries are not in this repo (size/upload limits); the single-file builds already embed the full WASM. To rebuild, fetch the wasm version named in each tool's README into `vendor/`, then run the build script.
 

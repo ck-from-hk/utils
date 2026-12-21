@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>影片批次轉換器</title>
+<script>
+/* 早期錯誤監聽: 主 script 語法/執行錯誤都寫入 log, 唔好全空白 */
+window.addEventListener("error",function(e){
+  try{var c=document.getElementById("logCard"),l=document.getElementById("log");
+    if(c&&l){c.hidden=false;l.textContent+=(l.textContent?"\n":"")+"Error: "+(e.message||e.type);}}catch(_){}
+});
+window.addEventListener("unhandledrejection",function(e){
+  try{var c=document.getElementById("logCard"),l=document.getElementById("log");
+    if(c&&l){c.hidden=false;l.textContent+=(l.textContent?"\n":"")+"Error: "+((e.reason&&e.reason.message)||e.reason);}}catch(_){}
+});
+</script>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f4f6f8; --card:#fff; --text:#1c2530; --muted:#66727f; --border:#d9e0e7;
+  --accent:#0b6bcb; --accent-text:#fff; --ok:#12805c; --err:#c92a2a; --warn:#b7791f;
+  --drop:#eef5fc; --radius:12px;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#14181d;--card:#1d232b;--text:#e8edf2;--muted:#9aa7b4;--border:#333d48;
+    --accent:#2f8fe8;--drop:#1a2a3a;--ok:#3ecf9a;--err:#ff8787;--warn:#ffd43b}
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang HK","PingFang TC",
+  "Microsoft JhengHei","Noto Sans TC","Noto Sans SC",sans-serif;font-size:15px;line-height:1.5}
+main{max-width:860px;margin:0 auto;padding:16px 14px 28px}
+header{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+h1{font-size:21px;margin:2px 0 0}
+.sub{color:var(--muted);font-size:13px;margin:2px 0 0}
+.langs{margin-left:auto;display:flex;gap:4px}
+.langs button,.btn{font:inherit;cursor:pointer;border:1px solid var(--border);
+  background:var(--card);color:var(--text);border-radius:8px;padding:6px 12px}
+.langs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:14px;margin-top:14px}
+#drop{display:block;border:2px dashed var(--border);border-radius:var(--radius);background:var(--drop);
+  padding:26px 14px;text-align:center;cursor:pointer}
+#drop.over{border-color:var(--accent)}
+#drop>*{pointer-events:none}
+#drop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+input[type="checkbox"]{accent-color:var(--accent)}
+#drop .big{font-size:16px;font-weight:600}
+#drop .hint{color:var(--muted);font-size:13px;margin-top:4px}
+.settings{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:12.5px;color:var(--muted)}
+select{font:inherit;color:var(--text);background:var(--card);
+  border:1px solid var(--border);border-radius:8px;padding:6px 8px}
+.check{display:flex;align-items:center;gap:6px;font-size:13.5px;padding-bottom:7px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.btn.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);
+  font-weight:600;padding:9px 22px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.count{color:var(--muted);font-size:13px;margin-left:auto}
+#barWrap{margin-top:12px}
+#bar{height:8px;border-radius:4px;background:var(--border);overflow:hidden}
+#barFill{height:100%;width:0;background:var(--accent);transition:width .2s}
+#barText{font-size:13px;color:var(--muted);margin-top:5px;word-break:break-all}
+ul#list,ul#outList{list-style:none;margin:0;padding:0}
+ul#list li,ul#outList li{display:flex;align-items:center;gap:8px;padding:7px 2px;
+  border-bottom:1px solid var(--border);font-size:13.5px;flex-wrap:wrap}
+ul#list li:last-child,ul#outList li:last-child{border-bottom:none}
+.idx{color:var(--muted);min-width:2em;text-align:right;font-variant-numeric:tabular-nums}
+.name{flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{color:var(--muted);font-size:12px}
+.st{font-size:12px;white-space:nowrap}
+.st.done{color:var(--ok)} .st.error{color:var(--err)} .st.processing{color:var(--warn)}
+.warnTag{color:var(--warn);font-size:12px}
+.miniBar{flex-basis:100%;height:5px;border-radius:3px;background:var(--border);overflow:hidden}
+.miniFill{height:100%;width:0;background:var(--accent);transition:width .2s}
+.iconBtn{border:1px solid var(--border);background:var(--card);color:var(--text);
+  border-radius:6px;width:28px;height:28px;cursor:pointer;font-size:14px;line-height:1;padding:0}
+.iconBtn:disabled{opacity:.35;cursor:not-allowed}
+.empty{color:var(--muted);text-align:center;padding:14px 0;font-size:13.5px}
+#log{white-space:pre-wrap;word-break:break-word;font-size:13px;margin:0}
+footer{color:var(--muted);font-size:12px;margin-top:16px;line-height:1.6}
+footer a{color:var(--muted)}
+@media (max-width:560px){
+  .iconBtn{width:38px;height:38px}
+  .name{flex:1 1 calc(100% - 3em)}
+  .count{width:100%;margin-left:0}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1 data-i18n="title">影片批次轉換器</h1>
+      <p class="sub" data-i18n="subtitle">手機／相機影片轉兼容 MP4 或壓細分享 — 全程本機處理，不上傳任何檔案</p>
+    </div>
+    <div class="langs" role="group" aria-label="Language">
+      <button type="button" data-lang="tc">繁</button>
+      <button type="button" data-lang="sc">简</button>
+      <button type="button" data-lang="en">EN</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <label id="drop" for="fileInput" tabindex="0">
+      <div class="big" data-i18n="dropBig">拖放影片到這裏，或按此選檔</div>
+      <div class="hint" data-i18n="dropHint">支援 MP4、MOV、M4V、MTS、MKV、WebM、AVI；可拖入整個資料夾，亦可貼上（Ctrl+V）</div>
+    </label>
+    <input id="fileInput" class="sr-only" type="file" multiple tabindex="-1"
+      accept=".mp4,.mov,.m4v,.mts,.m2ts,.mkv,.webm,.avi,video/*">
+
+    <div class="settings" style="margin-top:14px">
+      <div class="field">
+        <label for="mode" data-i18n="modeLabel">輸出</label>
+        <select id="mode">
+          <option value="both" data-i18n="modeBoth">兩者（兼容 MP4 ＋ 壓細分享）</option>
+          <option value="compat" data-i18n="modeCompat">兼容 MP4（高畫質）</option>
+          <option value="share" data-i18n="modeShare">壓細分享（細檔案）</option>
+        </select>
+      </div>
+      <label class="check"><input type="checkbox" id="share720">
+        <span data-i18n="share720">分享版縮至 720p</span></label>
+      <span class="meta" id="engineInfo"></span>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn primary" id="startBtn" data-i18n="start" disabled></button>
+      <button type="button" class="btn" id="cancelBtn" data-i18n="cancel" hidden></button>
+      <button type="button" class="btn" id="sortBtn" data-i18n="sort" disabled></button>
+      <button type="button" class="btn" id="clearBtn" data-i18n="clear" disabled></button>
+      <span class="count" id="count"></span>
+    </div>
+
+    <div id="barWrap" hidden>
+      <div id="bar"><div id="barFill"></div></div>
+      <div id="barText"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <ul id="list"></ul>
+    <div class="empty" id="empty" data-i18n="empty">尚未加入檔案</div>
+  </div>
+
+  <div class="card" id="outCard" hidden>
+    <div class="actions" style="margin-top:0">
+      <strong data-i18n="outputs">輸出檔案</strong>
+      <button type="button" class="btn" id="zipBtn" hidden></button>
+    </div>
+    <ul id="outList"></ul>
+  </div>
+
+  <div class="card" id="logCard" hidden><p id="log"></p></div>
+
+  <footer>
+    <span data-i18n="footPrivacy">離線運作：解碼、編碼與打包都在你的瀏覽器內完成，影片不會離開裝置。</span><br>
+    <span id="wcInfo"></span><br>
+    <span data-i18n="footLib">轉碼核心：</span>
+    <a href="https://github.com/ffmpegwasm/ffmpeg.wasm" target="_blank" rel="noopener">ffmpeg.wasm</a>
+    / FFmpeg (GPL-2.0-or-later) · <span data-i18n="footVer">@ffmpeg/core v0.12.10 內嵌於本檔 · v1.0.2</span>
+  </footer>
+</main>
+
+<script src="parts/js-01.js"></script>
+<script src="parts/wasm-01.js"></script>
+<script src="parts/wasm-02.js"></script>
+<script src="parts/wasm-03.js"></script>
+<script src="parts/wasm-04.js"></script>
+<script src="parts/wasm-05.js"></script>
+<script src="parts/wasm-06.js"></script>
+<script src="parts/wasm-07.js"></script>
+<script src="parts/wasm-08.js"></script>
+<script src="parts/wasm-09.js"></script>
+<script src="parts/wasm-10.js"></script>
+<script>
+"use strict";
+/* ============================================================
+   影片批次轉換器 v1 — 單檔、完全離線 (file://)
+   唯一外部依賴: 內嵌 @ffmpeg/core 單線程版 (GPL-2.0-or-later),
+   由建置腳本注入下方佔位符。桌面多 worker 平行 (批次/分段),
+   手機單 worker。ZIP (Store) 為零依賴原生實作。
+   ============================================================ */
+const CORE_JS_GZ_B64 = (window.__VB_JS||[]).join("");
+const CORE_WASM_GZ_B64 = (window.__VB_WASM||[]).join("");
+const CORE_VERSION = "0.12.10";
+const APP_VERSION = "1.0.2";
+
+/* ---------- i18n ---------- */
+const I18N = {
+tc:{
+  title:"影片批次轉換器",
+  subtitle:"手機／相機影片轉兼容 MP4 或壓細分享 — 全程本機處理，不上傳任何檔案",
+  dropBig:"拖放影片到這裏，或按此選檔",
+  dropHint:"支援 MP4、MOV、M4V、MTS、MKV、WebM、AVI；可拖入整個資料夾，亦可貼上（Ctrl+V）",
+  modeLabel:"輸出", modeBoth:"兩者（兼容 MP4 ＋ 壓細分享）",
+  modeCompat:"兼容 MP4（高畫質）", modeShare:"壓細分享（細檔案）",
+  share720:"分享版縮至 720p",
+  start:"開始轉換", cancel:"取消", sort:"按檔名排序", clear:"清除全部",
+  empty:"尚未加入檔案", count:"共 {n} 個檔案（{size}）",
+  up:"上移", down:"下移", del:"刪除",
+  stPending:"待處理", stProbing:"讀取資料…", stProcessing:"轉換中…",
+  stDone:"完成", stError:"失敗", stCancelled:"已取消",
+  outputs:"輸出檔案", zipAll:"全部打包 ZIP 下載", download:"下載",
+  engineDesktop:"桌面平行：{n} 個 worker", engineMobile:"手機單線模式",
+  progress:"{i} / {n} — {name}", eta:"預計尚餘 {t}",
+  logDone:"完成：成功 {ok} 個輸出，失敗 {fail} 個。",
+  logCancelled:"已取消：成功 {ok} 個輸出，失敗 {fail} 個，未處理 {skip} 個。",
+  logNoOutput:"沒有成功轉換的檔案，未產生輸出。",
+  warnHdr:"HDR／Dolby Vision：轉出 SDR 後顏色可能變淡",
+  warnBigMobile:"手機注意：檔案／預計輸出較大，可能超出瀏覽器記憶體，建議用較短片段",
+  warnBigDesktop:"預計輸出很大（>1.5GB），瀏覽器記憶體可能不足",
+  warnSub:"字幕軌不會保留在輸出", warnMultiAudio:"多條音軌：只保留第一條／預設音軌",
+  noAudioTag:"音軌無法處理，輸出無聲",
+  remuxTag:"快速封裝（不重編）", segTag:"分段平行 ×{n}",
+  errNotBuilt:"尚未執行建置腳本注入 ffmpeg core 資源",
+  errNoVideo:"找不到視訊軌，檔案可能已損毀或格式不受支援",
+  errConvert:"轉換失敗（ffmpeg 結束碼 {ret}）{detail}",
+  errTimeout:"長時間無進度，已中止並重試後仍失敗",
+  errZipTooBig:"打包內容過大，超出 ZIP 格式上限",
+  errCancelled:"已取消", cancelling:"取消中…",
+  errNoDecomp:"浏览器不支持 DecompressionStream，需要较新版本（Safari/iOS 16.4+）", cancelling:"取消中…",
+  errNoDecomp:"瀏覽器不支援 DecompressionStream，需要較新版本（Safari/iOS 16.4+）",
+  wcYes:"WebCodecs H.264 硬件編碼：支援（v2 將用作快速路由）",
+  wcNo:"WebCodecs H.264 硬件編碼：不支援／未探測到",
+  footPrivacy:"離線運作：解碼、編碼與打包都在你的瀏覽器內完成，影片不會離開裝置。",
+  footLib:"轉碼核心：", footVer:"@ffmpeg/core v"+CORE_VERSION+" 內嵌於本檔 · v"+APP_VERSION
+},
+sc:{
+  title:"影片批量转换器",
+  subtitle:"手机／相机影片转兼容 MP4 或压缩分享 — 全程本机处理，不上传任何文件",
+  dropBig:"拖放影片到这里，或点此选文件",
+  dropHint:"支持 MP4、MOV、M4V、MTS、MKV、WebM、AVI；可拖入整个文件夹，也可粘贴（Ctrl+V）",
+  modeLabel:"输出", modeBoth:"两者（兼容 MP4 ＋ 压缩分享）",
+  modeCompat:"兼容 MP4（高画质）", modeShare:"压缩分享（小文件）",
+  share720:"分享版缩至 720p",
+  start:"开始转换", cancel:"取消", sort:"按文件名排序", clear:"清除全部",
+  empty:"尚未加入文件", count:"共 {n} 个文件（{size}）",
+  up:"上移", down:"下移", del:"删除",
+  stPending:"待处理", stProbing:"读取资料…", stProcessing:"转换中…",
+  stDone:"完成", stError:"失败", stCancelled:"已取消",
+  outputs:"输出文件", zipAll:"全部打包 ZIP 下载", download:"下载",
+  engineDesktop:"桌面平行：{n} 个 worker", engineMobile:"手机单线模式",
+  progress:"{i} / {n} — {name}", eta:"预计剩余 {t}",
+  logDone:"完成：成功 {ok} 个输出，失败 {fail} 个。",
+  logCancelled:"已取消：成功 {ok} 个输出，失败 {fail} 个，未处理 {skip} 个。",
+  logNoOutput:"没有成功转换的文件，未产生输出。",
+  warnHdr:"HDR／Dolby Vision：转出 SDR 后颜色可能变淡",
+  warnBigMobile:"手机注意：文件／预计输出较大，可能超出浏览器内存，建议用较短片段",
+  warnBigDesktop:"预计输出很大（>1.5GB），浏览器内存可能不足",
+  warnSub:"字幕轨不会保留在输出", warnMultiAudio:"多条音轨：只保留第一条／默认音轨",
+  noAudioTag:"音轨无法处理，输出无声",
+  remuxTag:"快速封装（不重编）", segTag:"分段平行 ×{n}",
+  errNotBuilt:"尚未执行构建脚本注入 ffmpeg core 资源",
+  errNoVideo:"找不到视频轨，文件可能已损坏或格式不受支持",
+  errConvert:"转换失败（ffmpeg 退出码 {ret}）{detail}",
+  errTimeout:"长时间无进度，已中止并重试后仍失败",
+  errZipTooBig:"打包内容过大，超出 ZIP 格式上限",
+  errCancelled:"已取消",
+  wcYes:"WebCodecs H.264 硬件编码：支持（v2 将用作快速路由）",
+  wcNo:"WebCodecs H.264 硬件编码：不支持／未探测到",
+  footPrivacy:"离线运作：解码、编码与打包都在你的浏览器内完成，影片不会离开装置。",
+  footLib:"转码核心：", footVer:"@ffmpeg/core v"+CORE_VERSION+" 内嵌于本文件 · v"+APP_VERSION
+},
+en:{
+  title:"Video Batch Converter",
+  subtitle:"Phone / camera video to compatible MP4 or small share files — fully local, nothing uploaded",
+  dropBig:"Drop videos here, or click to pick files",
+  dropHint:"MP4, MOV, M4V, MTS, MKV, WebM, AVI; folders and paste (Ctrl+V) supported",
+  modeLabel:"Output", modeBoth:"Both (compatible MP4 + share)",
+  modeCompat:"Compatible MP4 (high quality)", modeShare:"Compress for sharing (small)",
+  share720:"Share version downscale to 720p",
+  start:"Start", cancel:"Cancel", sort:"Sort by name", clear:"Clear all",
+  empty:"No files yet", count:"{n} file(s) ({size})",
+  up:"Move up", down:"Move down", del:"Remove",
+  stPending:"Pending", stProbing:"Probing…", stProcessing:"Converting…",
+  stDone:"Done", stError:"Failed", stCancelled:"Cancelled",
+  outputs:"Outputs", zipAll:"Download all as ZIP", download:"Download",
+  engineDesktop:"Desktop parallel: {n} workers", engineMobile:"Mobile single-thread mode",
+  progress:"{i} / {n} — {name}", eta:"ETA {t}",
+  logDone:"Done: {ok} output(s) succeeded, {fail} failed.",
+  logCancelled:"Cancelled: {ok} output(s) succeeded, {fail} failed, {skip} not processed.",
+  logNoOutput:"No file converted successfully; no output produced.",
+  warnHdr:"HDR / Dolby Vision: colours may look washed out in SDR output",
+  warnBigMobile:"Mobile warning: large input / expected output may exceed browser memory; shorter clips recommended",
+  warnBigDesktop:"Expected output is very large (>1.5GB); browser memory may be insufficient",
+  warnSub:"Subtitle tracks are not kept in the output", warnMultiAudio:"Multiple audio tracks: only the first/default is kept",
+  noAudioTag:"audio track unusable, output is silent",
+  remuxTag:"fast remux (no re-encode)", segTag:"segment-parallel ×{n}",
+  errNotBuilt:"Build script has not injected the ffmpeg core payload",
+  errNoVideo:"No video stream found; file may be corrupt or unsupported",
+  errConvert:"Conversion failed (ffmpeg exit code {ret}){detail}",
+  errTimeout:"No progress for too long; aborted and retry also failed",
+  errZipTooBig:"Package too large for ZIP format limits",
+  errCancelled:"Cancelled", cancelling:"Cancelling…",
+  errNoDecomp:"Browser lacks DecompressionStream; a newer version is required (Safari/iOS 16.4+)",
+  wcYes:"WebCodecs H.264 hardware encode: supported (fast route planned for v2)",
+  wcNo:"WebCodecs H.264 hardware encode: not supported / not detected",
+  footPrivacy:"Offline: decoding, encoding and packaging all happen in your browser; videos never leave the device.",
+  footLib:"Transcoding core: ", footVer:"@ffmpeg/core v"+CORE_VERSION+" embedded in this file · v"+APP_VERSION
+}};
+let lang = "tc";
+function t(key, vars){
+  let s = (I18N[lang] && I18N[lang][key]) || I18N.tc[key] || key;
+  if (vars) for (const k in vars) s = s.split("{"+k+"}").join(String(vars[k]));
+  return s;
+}
+function err(key, vars){ const e = new Error(t(key, vars)); e.i18nKey = key; e.i18nVars = vars; return e; }
+
+/* ---------- 裝置 / 參數 (query 參數供 VM 測試強制路徑) ---------- */
+const QS = new URLSearchParams(location.search);
+const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+  (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+const WORKERS = Math.max(1, Math.min(8,
+  parseInt(QS.get("workers") || "", 10) ||
+  (IS_MOBILE ? 1 : Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)))));
+const SEG_THRESHOLD = parseFloat(QS.get("seg") || "") || 60;      /* 秒 */
+const WATCHDOG_MS = parseInt(QS.get("watchdog") || "", 10) || 180000;
+const PRESET = IS_MOBILE ? "ultrafast" : "veryfast";
+/* WebKit WORKERFS 讀檔已知失敗, Safari/iOS 用 MEMFS */
+const TRY_WORKERFS = !IS_MOBILE &&
+  !(/Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Edg/.test(navigator.userAgent));
+
+/* ---------- 內嵌 core 載入 ---------- */
+async function gunzipBase64ToBytes(b64){
+  if (typeof DecompressionStream !== "function" ||
+      typeof Blob.prototype.stream !== "function") throw err("errNoDecomp");
+  const bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+let coreJsText = null, wasmBytes = null, assetsPromise = null;
+function ensureAssets(){
+  if (!assetsPromise) assetsPromise = (async () => {
+    if (!CORE_JS_GZ_B64 || !CORE_WASM_GZ_B64 ||
+        CORE_JS_GZ_B64.indexOf("__CORE") === 0 ||
+        CORE_WASM_GZ_B64.indexOf("__CORE") === 0) throw err("errNotBuilt");
+    const [js, wasm] = await Promise.all([
+      gunzipBase64ToBytes(CORE_JS_GZ_B64), gunzipBase64ToBytes(CORE_WASM_GZ_B64)]);
+    coreJsText = new TextDecoder().decode(js);
+    wasmBytes = wasm;
+  })().catch(e => { assetsPromise = null; throw e; });
+  return assetsPromise;
+}
+
+/* ---------- Worker 內處理器 (Blob Worker, core JS 前置) ---------- */
+const HANDLER = `
+let core = null, logs = [], curId = 0, lastBeat = 0;
+function noteLog(s){
+  logs.push(s);
+  const now = Date.now();
+  if (curId && now - lastBeat > 5000){
+    lastBeat = now;
+    self.postMessage({ id: curId, type: "activity" });
+  }
+}
+self.onmessage = async (e) => {
+  const d = e.data, id = d.id;
+  const reply = (obj, transfer) => self.postMessage({ id, ...obj }, transfer || []);
+  let mounted = false;
+  try {
+    if (d.type === "init") {
+      core = await self.createFFmpegCore({
+        wasmBinary: d.wasm, locateFile: p => p, print: noteLog, printErr: noteLog
+      });
+      if (core.setLogger) core.setLogger(x => noteLog(x.message));
+      if (core.setProgress) core.setProgress(p => {
+        if (curId) self.postMessage({ id: curId, type: "progress",
+          progress: p.progress, time: p.time });
+      });
+      reply({ ok: true, workerfs: !!(core.FS.filesystems && core.FS.filesystems.WORKERFS) });
+    } else if (d.type === "run") {
+      logs = []; curId = id; lastBeat = Date.now();
+      const t0 = performance.now();
+      /* 先清走舊輸出, 避免失敗時讀到上一個 job 嘅殘留檔當成功 */
+      for (const name of d.outputs) { try { core.FS.unlink(name); } catch (_) {} }
+      for (const f of d.files) core.FS.writeFile(f.name, new Uint8Array(f.bytes));
+      if (d.mountFile) {
+        if (!core.FS.filesystems || !core.FS.filesystems.WORKERFS)
+          throw new Error("WORKERFS unavailable");
+        try { core.FS.mkdir("/mnt"); } catch (_) {}
+        core.FS.mount(core.FS.filesystems.WORKERFS, { files: [d.mountFile] }, "/mnt");
+        mounted = true;
+      }
+      core.exec(...d.args);
+      const ret = core.ret; core.reset();
+      const outs = {}, transfer = [];
+      for (const name of d.outputs) {
+        try {
+          const data = core.FS.readFile(name);
+          outs[name] = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+          transfer.push(outs[name]);
+        } catch (_) { outs[name] = null; }
+      }
+      curId = 0;
+      reply({ ok: ret === 0, ret, ms: performance.now() - t0, outs,
+              logs: logs.slice(-400) }, transfer);
+    }
+  } catch (ex) {
+    curId = 0;
+    reply({ ok: false, ret: -1, crashed: true, error: String(ex && ex.message || ex),
+            logs: logs.slice(-400) });
+  } finally {
+    if (core && d.type === "run"){
+      if (mounted) { try { core.FS.unmount("/mnt"); } catch (_) {} }
+      for (const f of d.files || []) { try { core.FS.unlink(f.name); } catch (_) {} }
+      for (const name of d.outputs || []) { try { core.FS.unlink(name); } catch (_) {} }
+    }
+  }
+};`;
+
+let detectedWorkerFS = TRY_WORKERFS;
+class Instance {
+  constructor(){ this.seq = 0; this.pending = new Map(); this.busy = false;
+                 this.dead = false; this.weight = 0; }
+  async init(){
+    await ensureAssets();
+    if (this.dead) throw err("errCancelled"); /* 取消後唔好生殭屍 worker */
+    const blob = new Blob([coreJsText, "\n;", HANDLER], { type: "text/javascript" });
+    this.url = URL.createObjectURL(blob);
+    this.worker = new Worker(this.url);
+    this.worker.onmessage = e => {
+      const { id, type, ...rest } = e.data;
+      const p = this.pending.get(id);
+      if (!p) return;
+      if (type === "progress" || type === "activity"){
+        p.onProgress && p.onProgress({ ...rest, activity:type === "activity" });
+        return;
+      }
+      this.pending.delete(id); p.resolve(rest);
+    };
+    this.worker.onerror = e => {
+      const msg = (e && e.message) || "worker error";
+      for (const p of this.pending.values())
+        p.resolve({ ok:false, ret:-1, crashed:true, error:msg, logs:[] });
+      this.pending.clear();
+      this.terminate(); /* 崩潰實例即棄, 唔好回池重用 */
+    };
+    const wasm = wasmBytes.slice().buffer;
+    const r = await this.call({ type:"init", wasm }, null, [wasm]);
+    if (this.dead) throw err("errCancelled");
+    if (!r.ok){ this.terminate(); throw new Error(r.error || "core init failed"); }
+    this.workerfs = !!r.workerfs;
+    if (!this.workerfs) detectedWorkerFS = false;
+    return this;
+  }
+  call(msg, onProgress, transfer){
+    if (this.dead || !this.worker)
+      return Promise.resolve({ ok:false, ret:-2, error:"terminated", logs:[] });
+    const id = ++this.seq;
+    return new Promise(resolve => {
+      this.pending.set(id, { resolve, onProgress });
+      this.worker.postMessage({ id, ...msg }, transfer || []);
+    });
+  }
+  terminate(){
+    this.dead = true;
+    if (this.worker){ try { this.worker.terminate(); } catch (_) {} this.worker = null; }
+    if (this.url){ URL.revokeObjectURL(this.url); this.url = null; }
+    for (const p of this.pending.values())
+      p.resolve({ ok:false, ret:-2, error:"terminated", logs:[] });
+    this.pending.clear();
+  }
+}
+
+/* ---------- Worker Pool: 佇列 + watchdog + 取消 ---------- */
+const pool = {
+  instances: [], queue: [], cancelled: false,
+  async acquire(){
+    this.instances = this.instances.filter(i => !i.dead);
+    let inst = this.instances.find(i => !i.busy);
+    if (inst){ inst.busy = true; return inst; }
+    if (this.instances.length < WORKERS){
+      inst = new Instance(); inst.busy = true;
+      this.instances.push(inst);
+      try { await inst.init(); } catch (e){ inst.busy = false; inst.terminate();
+        this.instances = this.instances.filter(i => i !== inst); throw e; }
+      return inst;
+    }
+    return null;
+  },
+  /* job: {files, mountFile, args, outputs, onProgress, retry, weight}
+     或 job.prepare(): 每次嘗試重新產生 {files,mountFile,args,outputs}
+     (buffer 用 transfer 傳送, 重試要新一份) */
+  submit(job){
+    if (this.cancelled && !job.allowAfterCancel)
+      return Promise.reject(err("errCancelled"));
+    return new Promise((resolve, reject) => {
+      this.queue.push({ job, resolve, reject, retriesLeft: job.retry ? 1 : 0 });
+      this.pump();
+    });
+  },
+  async pump(){
+    if (this.cancelled) return;
+    while (this.queue.length && !this.cancelled){
+      let inst;
+      try { inst = await this.acquire(); }
+      catch (e){
+        /* 無可用實例就明確 reject 成條佇列, 絕不靜默死鎖 */
+        if (this.instances.filter(i => !i.dead).length === 0)
+          for (const q of this.queue.splice(0)) q.reject(e);
+        return;
+      }
+      if (!inst) return;
+      if (this.cancelled){ inst.terminate(); return; }
+      const item = this.queue.shift();
+      if (!item){ inst.busy = false; return; }
+      this.runOn(inst, item);
+    }
+  },
+  async runOn(inst, item){
+    const { job } = item;
+    let lastActivity = Date.now(), timedOut = false;
+    const wd = setInterval(() => {
+      if (Date.now() - lastActivity > WATCHDOG_MS){
+        timedOut = true;
+        clearInterval(wd);
+        inst.terminate();
+        this.instances = this.instances.filter(i => i !== inst);
+      }
+    }, Math.min(5000, Math.max(250, WATCHDOG_MS / 4)));
+    let result;
+    try {
+      const spec = job.prepare ? await job.prepare() : job;
+      const files = spec.files || [];
+      if (this.cancelled || inst.dead)
+        result = { ok:false, ret:-2, error:"cancelled", logs:[] };
+      else result = await inst.call(
+        { type:"run", files, mountFile: spec.mountFile || null,
+          args: spec.args, outputs: spec.outputs || [] },
+        p => { lastActivity = Date.now();
+               if (!p.activity) job.onProgress && job.onProgress(p); },
+        files.map(f => f.bytes).filter(b => b instanceof ArrayBuffer));
+    } catch (e) {
+      result = { ok:false, ret:-1, error:String(e && e.message || e), logs:[] };
+    } finally { clearInterval(wd); }
+    inst.busy = false;
+    /* wasm heap 只漲唔縮: encode job 累積到門檻就回收 instance,
+       避免批次中途 heap 過大令 renderer crash (VM 實測重現) */
+    inst.weight += job.weight || 0;
+    const outBytes = result && result.outs
+      ? Object.values(result.outs).reduce((a, b) => a + (b ? b.byteLength : 0), 0) : 0;
+    if (!inst.dead && (result.crashed || inst.weight >= 3 || outBytes > 64 * 1048576)){
+      inst.terminate();
+      this.instances = this.instances.filter(i => i !== inst);
+    }
+    if (this.cancelled){ item.reject(err("errCancelled")); return; }
+    if (timedOut || result.ret === -2){
+      if (item.retriesLeft > 0 && !this.cancelled){
+        item.retriesLeft--;
+        this.queue.unshift(item); this.pump(); return;
+      }
+      item.reject(err("errTimeout")); this.pump(); return;
+    }
+    item.resolve(result);
+    this.pump();
+  },
+  cancelAll(){
+    this.cancelled = true;
+    for (const item of this.queue.splice(0)) item.reject(err("errCancelled"));
+    for (const inst of this.instances) inst.terminate();
+    this.instances = [];
+  },
+  reset(){ this.cancelled = false; }
+};
+
+/* ---------- Probe: 解析 ffmpeg -i 輸出 ---------- */
+function extOf(name){ const m = /\.([a-z0-9]+)$/i.exec(name || ""); return m ? m[1].toLowerCase() : "bin"; }
+const STILL_CODECS = ["mjpeg","png","bmp","gif","webp","tiff","jpeg2000"];
+function parseProbe(logs){
+  const text = (logs || []).join("\n");
+  const info = { duration:0, vcodec:"", acodec:"", width:0, height:0, fps:0,
+                 rotation:0, hdr:false, hasAudio:false,
+                 vIndex:-1, aIndex:-1, vProfile:"", aProfile:"", pixFmt:"",
+                 aChannels:0, aSampleRate:0, audioCount:0, hasSubtitle:false, sar:1 };
+  const dm = /Duration:\s*(\d+):(\d+):([\d.]+)/.exec(text);
+  if (dm) info.duration = (+dm[1]) * 3600 + (+dm[2]) * 60 + parseFloat(dm[3]);
+  const videos = [], audios = [];
+  for (const line of text.split("\n")){
+    const sm = /^\s*Stream #(\d+):(\d+)(?:\[[^\]]*\])?(?:\([^)]*\))?:\s*(Video|Audio|Subtitle):\s*([a-z0-9_]+)(?:\s*\(([^)]*)\))?(.*)$/i.exec(line);
+    if (!sm) continue;
+    const idx = +sm[2], kind = sm[3].toLowerCase(),
+          codec = sm[4].toLowerCase(), profile = sm[5] || "", rest = sm[6] || "";
+    if (kind === "subtitle"){ info.hasSubtitle = true; continue; }
+    if (kind === "audio"){
+      const cm = /(\d+)\s*Hz,\s*([^,]+)/.exec(rest);
+      audios.push({ idx, codec, profile,
+        sampleRate: cm ? +cm[1] : 0,
+        channels: cm ? ({ mono:1, stereo:2 }[cm[2].trim()] ||
+          parseFloat(cm[2]) || 0) : 0,
+        isDefault: /\(default\)/.test(rest) });
+      continue;
+    }
+    const dim = /(?:^|,\s*)(\d{2,5})x(\d{2,5})(?:\s|,|\[|$)/.exec(rest);
+    const sarM = /\[SAR\s+(\d+):(\d+)/.exec(rest);
+    let fps = 0;
+    const fm = /([\d.]+)\s*fps/.exec(rest), tm = /([\d.]+)\s*tbr/.exec(rest);
+    if (fm && parseFloat(fm[1]) <= 240) fps = parseFloat(fm[1]);
+    else if (tm && parseFloat(tm[1]) <= 240) fps = parseFloat(tm[1]);
+    const pix = /,\s*(yuv[a-z0-9]+|gray[a-z0-9]*|rgb[a-z0-9]*|bgr[a-z0-9]*|nv\d+|p0\d+le)/i.exec(rest);
+    /* codec tag 如 (avc1 / 0x31637661) 唔係 profile, 唔好誤判阻 remux */
+    const prof = /\s\/\s0x[0-9a-f]+/i.test(profile) ? "" : profile;
+    videos.push({ idx, codec, profile:prof, fps,
+      sar: sarM && +sarM[2] ? +sarM[1] / +sarM[2] : 1,
+      width: dim ? +dim[1] : 0, height: dim ? +dim[2] : 0,
+      pixFmt: pix ? pix[1].toLowerCase() : "",
+      attached: /attached pic/i.test(rest),
+      still: STILL_CODECS.includes(codec),
+      hdr: /smpte2084|arib-std-b67|bt2020/i.test(rest) });
+  }
+  /* 主視訊軌: 排除 attached pic 封面; 靜態 codec (mjpeg/png...) 只喺
+     無其他候選且有真 fps 時先當視訊 (相機 MJPEG 片); 再揀面積最大 */
+  let cands = videos.filter(v => !v.attached && v.width > 0);
+  const moving = cands.filter(v => !v.still);
+  if (moving.length) cands = moving;
+  else cands = cands.filter(v => v.fps > 0);
+  cands.sort((a, b) => b.width * b.height - a.width * a.height);
+  const v = cands[0];
+  if (v){
+    info.vcodec = v.codec; info.vIndex = v.idx; info.vProfile = v.profile;
+    info.width = v.width; info.height = v.height; info.fps = v.fps;
+    info.pixFmt = v.pixFmt; info.hdr = v.hdr; info.sar = v.sar || 1;
+  }
+  info.hdr = info.hdr || /dolby vision|dovi configuration/i.test(text);
+  info.audioCount = audios.length;
+  const a = audios.find(x => x.isDefault) || audios[0];
+  if (a){
+    info.acodec = a.codec; info.aIndex = a.idx; info.aProfile = a.profile;
+    info.aChannels = a.channels; info.aSampleRate = a.sampleRate;
+    info.hasAudio = true;
+  }
+  const rm = /^\s*rotate\s*:\s*(-?\d+)/m.exec(text) ||
+             /rotation of\s*(-?[\d.]+)\s*degrees/.exec(text);
+  if (rm) info.rotation = ((Math.round(parseFloat(rm[1])) % 360) + 360) % 360;
+  return info;
+}
+function logDetail(logs){
+  const lines = (logs || []).filter(l =>
+    /error|invalid|failed|unable|no such|not found|permission/i.test(l) &&
+    !/error while decoding|concealing/i.test(l));
+  const last = (lines[lines.length - 1] || "").trim().slice(0, 140);
+  return last ? "：" + last : "";
+}
+function convertError(r){
+  return err("errConvert", { ret:r.ret, detail:logDetail(r.logs) });
+}
+async function probeItem(item){
+  const inName = "in." + extOf(item.file.name);
+  const job = { args:["-hide_banner", "-i", detectedWorkerFS ? "/mnt/" + item.file.name : inName],
+                outputs:[], mountFile: detectedWorkerFS ? item.file : null,
+                prepare: detectedWorkerFS ? null : async () => ({
+                  args:["-hide_banner", "-i", inName], outputs:[], mountFile:null,
+                  files:[{ name:inName, bytes: await item.file.arrayBuffer() }] }) };
+  let r = await pool.submit(job);
+  let info = parseProbe(r.logs);
+  const logText = (r.logs || []).join("\n");
+  /* 只喺 WORKERFS 真係讀唔到檔先 MEMFS 重試; 損毀/假檔唔好成份複製入 RAM */
+  const readFailed = !logText || /i\/o read|no such file|operation failed/i.test(logText);
+  if (detectedWorkerFS && !info.vcodec && readFailed){
+    item.memfsOnly = true;
+    r = await pool.submit({ retry:true, prepare: async () => ({
+      args:["-hide_banner", "-i", inName], outputs:[], mountFile:null,
+      files:[{ name:inName, bytes: await item.file.arrayBuffer() }] }) });
+    info = parseProbe(r.logs);
+  }
+  item.info = info;
+  return info;
+}
+
+/* ---------- 編碼參數 ---------- */
+function scaleFilter(capW, capH){
+  /* SAR 展開 + 橫直向 cap + setsar=1, 非正方形像素片唔變形 */
+  return "scale=trunc(iw*sar/2)*2:ih," +
+    "scale='if(gt(iw,ih),min(" + capW + ",iw),min(" + capH + ",iw))'" +
+    ":'if(gt(iw,ih),min(" + capH + ",ih),min(" + capW + ",ih))'" +
+    ":force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1";
+}
+function clamp01(v){ return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; }
+/* 同 scaleFilter 一致嘅輸出尺寸 (旋轉/SAR/share720/非16:9), 黑幀要用呢個 */
+function calcScaledSize(info, mode, share720){
+  const p = encodeParams(mode, share720);
+  const swap = info.rotation === 90 || info.rotation === 270;
+  let w = swap ? info.height : info.width;
+  const h = swap ? info.width : info.height;
+  w = Math.trunc(w * (info.sar || 1) / 2) * 2;
+  const maxW = w > h ? p.capW : p.capH, maxH = w > h ? p.capH : p.capW;
+  const scale = Math.min(1, maxW / w, maxH / h);
+  return { outW:Math.max(2, Math.floor(w * scale / 2) * 2),
+           outH:Math.max(2, Math.floor(h * scale / 2) * 2) };
+}
+function encodeParams(mode, share720){
+  if (mode === "compat")
+    return { crf:18, capW:1920, capH:1080, abitrate:"160k", maxrate:null };
+  return share720
+    ? { crf:28, capW:1280, capH:720, abitrate:"128k", maxrate:"2500k", bufsize:"5M" }
+    : { crf:28, capW:1920, capH:1080, abitrate:"128k", maxrate:"4M", bufsize:"8M" };
+}
+function videoArgs(mode, share720, fps){
+  const p = encodeParams(mode, share720);
+  const a = ["-vf", scaleFilter(p.capW, p.capH),
+             "-r", String(fps), "-vsync", "cfr",
+             "-c:v", "libx264", "-preset", PRESET, "-crf", String(p.crf),
+             "-pix_fmt", "yuv420p", "-profile:v", "high",
+             "-color_primaries", "bt709", "-color_trc", "bt709",
+             "-colorspace", "bt709",
+             "-x264-params", "open-gop=0"];
+  if (p.maxrate) a.push("-maxrate", p.maxrate, "-bufsize", p.bufsize);
+  return a;
+}
+function audioArgs(mode, share720, hasAudio){
+  if (!hasAudio) return ["-an"];
+  const p = encodeParams(mode, share720);
+  return ["-c:a", "aac", "-b:a", p.abitrate, "-ar", "48000", "-ac", "2"];
+}
+function outFps(info){
+  /* 保留 29.97/23.976 等真幀率 (取整會令分段幀數對唔齊), 上限 60 */
+  const f = info.fps > 0 ? info.fps : 30;
+  return Math.round(Math.max(1, Math.min(60, f)) * 1000) / 1000;
+}
+function canRemux(item, mode){
+  if (mode !== "compat") return false;
+  const info = item.info, ext = extOf(item.file.name);
+  if (!["mp4", "mov", "m4v"].includes(ext)) return false;
+  if (info.vcodec !== "h264" || info.rotation !== 0 || info.hdr) return false;
+  /* High 10 / 4:2:2 / 4:4:4 等 profile 快速封裝出嚟多數裝置播唔到, 要重編 */
+  if (!["", "Constrained Baseline", "Baseline", "Main", "High"]
+        .includes(info.vProfile)) return false;
+  if (info.pixFmt && !["yuv420p", "yuvj420p"].includes(info.pixFmt)) return false;
+  if (info.width % 2 || info.height % 2) return false;
+  if (info.hasAudio && info.acodec !== "aac") return false;
+  if (info.aSampleRate > 48000) return false;
+  const long = Math.max(info.width, info.height), short = Math.min(info.width, info.height);
+  if (long > 1920 || short > 1080) return false;
+  if (info.fps > 60.5) return false;
+  return true;
+}
+function inputPath(item){
+  return (detectedWorkerFS && !item.memfsOnly)
+    ? "/mnt/" + item.file.name : "in." + extOf(item.file.name);
+}
+/* 每次嘗試重新產生輸入 (MEMFS buffer 用 transfer 傳送, 重試要新一份) */
+function inputPrepare(item, buildArgs, outputs){
+  return async () => {
+    const inPath = inputPath(item);
+    const base = { args:buildArgs(inPath), outputs };
+    if (detectedWorkerFS && !item.memfsOnly)
+      return { ...base, files:[], mountFile:item.file };
+    return { ...base, mountFile:null,
+             files:[{ name:inPath, bytes: await item.file.arrayBuffer() }] };
+  };
+}
+
+/* ---------- 單實例轉換 (含 remux 快速路徑 + fallback) ---------- */
+async function convertSingle(item, mode, share720, onProgress, task){
+  const info = item.info, fps = outFps(info);
+  const attempt = async (useRemux, withAudio) => {
+    const buildArgs = inPath => useRemux
+      ? ["-hide_banner", "-i", inPath,
+         "-map", "0:" + info.vIndex,
+         ...(withAudio && info.hasAudio ? ["-map", "0:" + info.aIndex] : ["-an"]),
+         "-c", "copy", "-movflags", "+faststart", "out.mp4"]
+      : ["-hide_banner", "-i", inPath,
+         "-map", "0:" + info.vIndex,
+         ...(withAudio && info.hasAudio ? ["-map", "0:" + info.aIndex] : []),
+         ...videoArgs(mode, share720, fps),
+         ...audioArgs(mode, share720, withAudio && info.hasAudio),
+         "-metadata:s:v:0", "rotate=0",
+         "-movflags", "+faststart", "out.mp4"];
+    return pool.submit({ retry:true, weight:useRemux ? 0 : 1,
+      prepare:inputPrepare(item, buildArgs, ["out.mp4"]),
+      onProgress: p => onProgress(clamp01(p.progress)) });
+  };
+  let r;
+  if (canRemux(item, mode)){
+    r = await attempt(true, true);
+    if (r.ok && r.outs["out.mp4"]){
+      task.remux = true;
+      return new Blob([r.outs["out.mp4"]], { type:"video/mp4" });
+    }
+    /* 快速封裝失敗 (如 faststart/容器問題) -> 跌落重編, 唔好成個任務失敗 */
+  }
+  task.remux = false;
+  r = await attempt(false, true);
+  if ((!r.ok || !r.outs["out.mp4"]) && info.hasAudio){
+    const r2 = await attempt(false, false);
+    if (r2.ok && r2.outs["out.mp4"]){
+      task.noAudio = true;
+      return new Blob([r2.outs["out.mp4"]], { type:"video/mp4" });
+    }
+  }
+  if (!r.ok || !r.outs["out.mp4"]) throw convertError(r);
+  return new Blob([r.outs["out.mp4"]], { type:"video/mp4" });
+}
+
+/* ---------- 分段平行 (桌面長片): 視訊分段 + 音訊成軌 + concat ---------- */
+async function convertSegmented(item, mode, share720, onProgress, task, segWorkers){
+  const info = item.info, fps = outFps(info);
+  const totalFrames = Math.max(2, Math.round(info.duration * fps));
+  let nSeg = Math.min((segWorkers || WORKERS) * 3, Math.floor(info.duration / 15),
+                      Math.ceil(info.duration / 20), totalFrames);
+  nSeg = Math.max(2, nSeg);
+  task.segs = nSeg;
+  const segProgress = new Array(nSeg).fill(0);
+  const report = () => onProgress(
+    segProgress.reduce((a, b) => a + b, 0) / nSeg * 0.97);
+  const timescale = String(Math.round(fps * 1000));
+  const { outW, outH } = calcScaledSize(info, mode, share720);
+  let aborted = false;
+  const jobs = [];
+  for (let i = 0; i < nSeg; i++){
+    const startFrame = Math.floor(totalFrames * i / nSeg);
+    const endFrame = Math.floor(totalFrames * (i + 1) / nSeg);
+    const frames = endFrame - startFrame;
+    const isLast = i === nSeg - 1, segDurUs = frames / fps * 1e6;
+    jobs.push((async () => {
+      if (aborted) throw err("errCancelled");
+      const buildArgs = inPath => ["-hide_banner",
+        "-ss", (startFrame / fps).toFixed(6), "-i", inPath,
+        "-map", "0:" + info.vIndex, "-an", "-frames:v", String(frames),
+        ...videoArgs(mode, share720, fps),
+        "-metadata:s:v:0", "rotate=0",
+        "-video_track_timescale", timescale, "seg.mp4"];
+      const r = await pool.submit({ retry:true, weight:1,
+        prepare:inputPrepare(item, buildArgs, ["seg.mp4"]),
+        onProgress: p => {
+          /* p.progress 相對整片, 用段內 time 先準; clamp 負數/NaN */
+          segProgress[i] = (Number.isFinite(p.time) && p.time > 0)
+            ? clamp01(p.time / segDurUs) : clamp01(p.progress);
+          report(); } });
+      if (r.ok && r.outs["seg.mp4"] && r.outs["seg.mp4"].byteLength > 0){
+        segProgress[i] = 1; report();
+        return r.outs["seg.mp4"];
+      }
+      /* 非尾段失敗必須報錯, 唔好靜默成段黑屏 */
+      if (!isLast){ aborted = true; throw convertError(r); }
+      /* 音軌長過視訊令尾段無幀: 黑幀補齊 (尺寸同真分段一致) */
+      const black = await pool.submit({ retry:true, weight:1, prepare:async () => ({
+        files:[], mountFile:null, outputs:["seg.mp4"],
+        args:["-hide_banner", "-f", "lavfi",
+          "-i", "color=black:size=" + outW + "x" + outH + ":rate=" + fps,
+          "-frames:v", String(frames),
+          ...videoArgs(mode, share720, fps),
+          "-video_track_timescale", timescale, "seg.mp4"] }) });
+      if (!black.ok || !black.outs["seg.mp4"]){ aborted = true; throw convertError(r); }
+      segProgress[i] = 1; report();
+      return black.outs["seg.mp4"];
+    })());
+  }
+  let audioPromise = null;
+  if (info.hasAudio){
+    audioPromise = (async () => {
+      const buildArgs = inPath => ["-hide_banner", "-i", inPath,
+        "-map", "0:" + info.aIndex, "-vn",
+        ...audioArgs(mode, share720, true), "audio.m4a"];
+      const r = await pool.submit({ retry:true, weight:0.5,
+        prepare:inputPrepare(item, buildArgs, ["audio.m4a"]) });
+      if (!r.ok || !r.outs["audio.m4a"]){ task.noAudio = true; return null; }
+      return r.outs["audio.m4a"];
+    })().catch(() => { task.noAudio = true; return null; });
+  }
+  const segBufs = await Promise.all(jobs);
+  const audioBuf = audioPromise ? await audioPromise : null;
+  const list = segBufs.map((_, i) => "file 'seg" + i + ".mp4'").join("\n") + "\n";
+  const mux = await pool.submit({ retry:true, prepare:async () => {
+    const files = segBufs.map((b, i) => ({ name:"seg" + i + ".mp4", bytes:b.slice(0) }));
+    if (audioBuf) files.push({ name:"audio.m4a", bytes:audioBuf.slice(0) });
+    files.push({ name:"list.txt",
+                 bytes:new TextEncoder().encode(list).buffer });
+    const muxArgs = ["-hide_banner", "-f", "concat", "-safe", "0", "-i", "list.txt"];
+    if (audioBuf) muxArgs.push("-i", "audio.m4a", "-map", "0:v:0", "-map", "1:a:0");
+    else muxArgs.push("-map", "0:v:0");
+    muxArgs.push("-c", "copy", "-movflags", "+faststart", "out.mp4");
+    return { files, mountFile:null, args:muxArgs, outputs:["out.mp4"] };
+  } });
+  if (!mux.ok || !mux.outs["out.mp4"]) throw convertError(mux);
+  onProgress(1);
+  return new Blob([mux.outs["out.mp4"]], { type:"video/mp4" });
+}
+
+async function convertTask(task, share720, onProgress, allowSeg, segWorkers){
+  const { item, mode } = task;
+  if (!item.info || !item.info.vcodec) throw err("errNoVideo");
+  const useSeg = !!allowSeg && !IS_MOBILE && WORKERS > 1 && !canRemux(item, mode) &&
+    item.info.duration >= SEG_THRESHOLD;
+  task.segmented = useSeg;
+  return useSeg ? convertSegmented(item, mode, share720, onProgress, task, segWorkers)
+                : convertSingle(item, mode, share720, onProgress, task);
+}
+
+/* ---------- 零依賴 ZIP (Store + UTF-8 檔名, 同 HEIC 版) ---------- */
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++){
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+async function crc32Blob(blob){
+  /* 串流分塊計 CRC, 唔複製成份影片入 RAM */
+  let c = 0xFFFFFFFF;
+  if (typeof blob.stream === "function"){
+    const reader = blob.stream().getReader();
+    for (;;){
+      const { value, done } = await reader.read();
+      if (done) break;
+      for (let i = 0; i < value.length; i++)
+        c = CRC32_TABLE[(c ^ value[i]) & 0xFF] ^ (c >>> 8);
+      await new Promise(r => setTimeout(r, 0));
+    }
+  } else {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    for (let i = 0; i < bytes.length; i++){
+      c = CRC32_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+      if ((i & 0x7FFFFF) === 0x7FFFFF) await new Promise(r => setTimeout(r, 0));
+    }
+  }
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+async function buildStoreZip(entries){
+  const enc = new TextEncoder();
+  const localParts = [], centralParts = [];
+  let offset = 0;
+  const now = new Date();
+  const dosTime = ((now.getHours() & 0x1F) << 11) |
+                  ((now.getMinutes() & 0x3F) << 5) |
+                  ((now.getSeconds() >> 1) & 0x1F);
+  const dosDate = (((Math.min(2107, Math.max(1980, now.getFullYear())) - 1980) & 0x7F) << 9) |
+                  (((now.getMonth() + 1) & 0x0F) << 5) | (now.getDate() & 0x1F);
+  if (entries.length > 65535) throw err("errZipTooBig");
+  const totalSize = entries.reduce((a, e) => a + e.blob.size, 0);
+  if (totalSize > 0xF0000000) throw err("errZipTooBig");
+  for (const entry of entries){
+    const nameBytes = enc.encode(entry.name);
+    const size = entry.blob.size;
+    if (nameBytes.length > 65535 || size > 0xFFFFFFFF || offset > 0xFFFFFFFF)
+      throw err("errZipTooBig");
+    const crc = await crc32Blob(entry.blob);
+    const lh = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(lh.buffer);
+    lv.setUint32(0, 0x04034B50, true); lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true); lv.setUint16(8, 0, true);
+    lv.setUint16(10, dosTime, true); lv.setUint16(12, dosDate, true);
+    lv.setUint32(14, crc, true); lv.setUint32(18, size, true);
+    lv.setUint32(22, size, true); lv.setUint16(26, nameBytes.length, true);
+    lh.set(nameBytes, 30);
+    localParts.push(lh, entry.blob); /* 原 Blob 直入, 零複製 */
+    const ch = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014B50, true); cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true);
+    cv.setUint16(12, dosTime, true); cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true); cv.setUint32(20, size, true);
+    cv.setUint32(24, size, true); cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, offset, true);
+    ch.set(nameBytes, 46);
+    centralParts.push(ch);
+    offset += lh.length + size;
+  }
+  let cdSize = 0;
+  for (const p of centralParts) cdSize += p.length;
+  if (offset + cdSize > 0xFFFFFFFF) throw err("errZipTooBig");
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054B50, true);
+  ev.setUint16(8, entries.length, true); ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true); ev.setUint32(16, offset, true);
+  return new Blob([...localParts, ...centralParts, eocd], { type:"application/zip" });
+}
+
+/* ---------- UI 狀態 ---------- */
+const $ = id => document.getElementById(id);
+const els = {};
+["drop","fileInput","mode","share720","startBtn","cancelBtn","sortBtn","clearBtn",
+ "count","barWrap","barFill","barText","list","empty","outCard","outList","zipBtn",
+ "logCard","log","engineInfo","wcInfo"].forEach(id => els[id] = $(id));
+let queue = [], outputs = [], running = false, converting = false, cancelRequested = false;
+let lastLog = null, wcOk = null, zipping = false;
+let itemSeq = 0;
+const VIDEO_EXT = ["mp4","mov","m4v","mts","m2ts","mkv","webm","avi"];
+
+function fmtSize(n){
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
+  if (n < 1073741824) return (n / 1048576).toFixed(1) + " MB";
+  return (n / 1073741824).toFixed(2) + " GB";
+}
+function fmtDur(s){
+  if (!Number.isFinite(s) || s <= 0) return "";
+  const total = Math.round(s), h = Math.floor(total / 3600),
+        m = Math.floor(total % 3600 / 60), sec = total % 60;
+  return h > 0 ? h + ":" + String(m).padStart(2, "0") + ":" + String(sec).padStart(2, "0")
+               : m + ":" + String(sec).padStart(2, "0");
+}
+function naturalCompare(a, b){
+  return a.localeCompare(b, undefined, { numeric:true, sensitivity:"base" });
+}
+function estOutputMB(item, mode){
+  if (mode === "compat" && item.info && canRemux(item, "compat"))
+    return item.file.size / 1048576;
+  const d = item.info ? item.info.duration : 0;
+  return d * (mode === "compat" ? 12 : 4.2) / 8;
+}
+function itemWarnings(item){
+  const w = [];
+  if (!item.info) return w;
+  if (item.info.hdr) w.push(t("warnHdr"));
+  if (item.info.hasSubtitle) w.push(t("warnSub"));
+  if (item.info.audioCount > 1) w.push(t("warnMultiAudio"));
+  const sel = els.mode.value;
+  const est = sel === "both"
+    ? estOutputMB(item, "compat") + estOutputMB(item, "share")
+    : estOutputMB(item, sel);
+  if (IS_MOBILE && (item.file.size > 500 * 1048576 || est > 100)) w.push(t("warnBigMobile"));
+  if (!IS_MOBILE && est > 1536) w.push(t("warnBigDesktop"));
+  return w;
+}
+function render(){
+  document.documentElement.lang = { tc:"zh-Hant-HK", sc:"zh-Hans", en:"en" }[lang];
+  document.title = t("title");
+  if (wcOk !== null) els.wcInfo.textContent = t(wcOk ? "wcYes" : "wcNo");
+  if (lastLog){ els.logCard.hidden = false; els.log.textContent = t(lastLog.key, lastLog.vars); }
+  els.mode.disabled = running; els.share720.disabled = running;
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.querySelectorAll(".langs button").forEach(b =>
+    b.setAttribute("aria-pressed", b.dataset.lang === lang ? "true" : "false"));
+  els.engineInfo.textContent = IS_MOBILE
+    ? t("engineMobile") : t("engineDesktop", { n:WORKERS });
+  els.list.innerHTML = "";
+  queue.forEach((item, i) => {
+    const li = document.createElement("li");
+    li.dataset.itemId = String(item.id);
+    const idx = document.createElement("span"); idx.className = "idx";
+    idx.textContent = i + 1;
+    const name = document.createElement("span"); name.className = "name";
+    name.textContent = item.file.name; name.title = item.file.name;
+    const meta = document.createElement("span"); meta.className = "meta";
+    const inf = item.info;
+    const swap = inf && (inf.rotation === 90 || inf.rotation === 270);
+    meta.textContent = fmtSize(item.file.size) + (inf && inf.vcodec
+      ? " · " + (swap ? inf.height : inf.width) + "×" +
+        (swap ? inf.width : inf.height) + " " + inf.vcodec +
+        (inf.fps ? " " + Math.round(inf.fps) + "fps" : "") +
+        (inf.duration ? " · " + fmtDur(inf.duration) : "") +
+        (inf.rotation ? " · ⟳" + inf.rotation + "°" : "")
+      : "");
+    const st = document.createElement("span");
+    st.className = "st " + item.status;
+    st.textContent = item.statusText || t(
+      { pending:"stPending", probing:"stProbing", processing:"stProcessing",
+        done:"stDone", error:"stError", cancelled:"stCancelled" }[item.status] || "stPending");
+    li.append(idx, name, meta, st);
+    for (const warn of itemWarnings(item)){
+      const w = document.createElement("span"); w.className = "warnTag";
+      w.textContent = "⚠ " + warn; li.appendChild(w);
+    }
+    if (item.errorKeys && item.errorKeys.length){
+      item.error = item.errorKeys.map(k => t(k.key, k.vars)).join("；");
+      const e = document.createElement("span"); e.className = "st error";
+      e.textContent = item.error; li.appendChild(e);
+    }
+    const mkBtn = (label, title, fn, dis) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "iconBtn"; b.textContent = label;
+      b.title = title; b.disabled = !!dis || running;
+      b.addEventListener("click", fn); return b;
+    };
+    li.append(
+      mkBtn("↑", t("up"), () => { [queue[i-1], queue[i]] = [queue[i], queue[i-1]]; render(); }, i === 0),
+      mkBtn("↓", t("down"), () => { [queue[i+1], queue[i]] = [queue[i], queue[i+1]]; render(); }, i === queue.length - 1),
+      mkBtn("✕", t("del"), () => { queue.splice(i, 1); render(); }));
+    if (item.status === "processing"){
+      const bar = document.createElement("div"); bar.className = "miniBar";
+      const fill = document.createElement("div"); fill.className = "miniFill";
+      fill.style.width = Math.round((item.progress || 0) * 100) + "%";
+      bar.appendChild(fill); li.appendChild(bar);
+    }
+    els.list.appendChild(li);
+  });
+  els.empty.hidden = queue.length > 0;
+  const total = queue.reduce((a, i) => a + i.file.size, 0);
+  els.count.textContent = queue.length
+    ? t("count", { n:queue.length, size:fmtSize(total) }) : "";
+  els.startBtn.disabled = running || queue.length === 0;
+  els.sortBtn.disabled = running || queue.length < 2;
+  els.clearBtn.disabled = running || queue.length === 0;
+  els.cancelBtn.hidden = !running;
+  els.cancelBtn.disabled = cancelRequested;
+  if (cancelRequested) els.cancelBtn.textContent = t("cancelling");
+  els.zipBtn.disabled = zipping;
+  /* 輸出列表 */
+  els.outCard.hidden = outputs.length === 0;
+  els.zipBtn.hidden = outputs.length < 2;
+  els.zipBtn.textContent = t("zipAll");
+  els.outList.innerHTML = "";
+  for (const out of outputs){
+    const li = document.createElement("li");
+    const name = document.createElement("span"); name.className = "name";
+    name.textContent = out.name; name.title = out.name;
+    const meta = document.createElement("span"); meta.className = "meta";
+    meta.textContent = fmtSize(out.blob.size) +
+      (out.tagKey ? " · " + t(out.tagKey, out.tagVars) : "");
+    const a = document.createElement("a");
+    a.className = "btn"; a.textContent = t("download");
+    a.href = out.url; a.download = out.name;
+    li.append(name, meta, a);
+    els.outList.appendChild(li);
+  }
+}
+function logLine(key, vars){
+  lastLog = { key, vars };
+  els.logCard.hidden = false;
+  els.log.textContent = t(key, vars);
+}
+function updateItemProgress(item){
+  const li = els.list.querySelector('li[data-item-id="' + item.id + '"]');
+  const fill = li && li.querySelector(".miniFill");
+  if (fill) fill.style.width = Math.round(clamp01(item.progress) * 100) + "%";
+}
+function clearOutputs(){
+  for (const o of outputs){ try { URL.revokeObjectURL(o.url); } catch (_) {} }
+  outputs = [];
+}
+window.addEventListener("pagehide", clearOutputs);
+
+/* ---------- 加入檔案 ---------- */
+let probeChain = Promise.resolve();
+function addFiles(files){
+  const vids = [...files].filter(f => f && !f.name.startsWith("._") &&
+    ![".ds_store","thumbs.db","desktop.ini"].includes(f.name.toLowerCase()) &&
+    (VIDEO_EXT.includes(extOf(f.name)) || (f.type || "").startsWith("video/")));
+  vids.sort((a, b) => naturalCompare(a.name, b.name));
+  for (const file of vids){
+    const item = { id:++itemSeq, file, status:"probing", progress:0,
+                   info:null, error:"", statusText:"" };
+    queue.push(item);
+    probeChain = probeChain.then(async () => {
+      while (converting) await new Promise(r => setTimeout(r, 500));
+      if (!queue.includes(item)) return;
+      try { await probeItem(item); } catch (_) { item.info = parseProbe([]); }
+      if (item.status === "probing") item.status = "pending";
+      render();
+    });
+  }
+  render();
+}
+async function filesFromDataTransfer(dt){
+  const files = [];
+  const entries = [...(dt.items || [])]
+    .map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (!entries.length) return [...dt.files];
+  async function walk(entry){
+    if (entry.isFile)
+      await new Promise(res => entry.file(f => { files.push(f); res(); }, res));
+    else if (entry.isDirectory){
+      const reader = entry.createReader();
+      let batch;
+      do {
+        batch = await new Promise(res => reader.readEntries(res, () => res([])));
+        for (const e of batch) await walk(e);
+      } while (batch.length);
+    }
+  }
+  for (const e of entries) await walk(e);
+  return files;
+}
+els.drop.addEventListener("keydown", e => {
+  if (e.key === "Enter" || e.key === " "){ e.preventDefault(); els.fileInput.click(); }
+});
+els.fileInput.addEventListener("change", () => {
+  addFiles(els.fileInput.files); els.fileInput.value = "";
+});
+["dragenter","dragover"].forEach(ev => els.drop.addEventListener(ev, e => {
+  e.preventDefault(); els.drop.classList.add("over");
+}));
+["dragleave","drop"].forEach(ev => els.drop.addEventListener(ev, e => {
+  e.preventDefault(); els.drop.classList.remove("over");
+}));
+els.drop.addEventListener("drop", async e => addFiles(await filesFromDataTransfer(e.dataTransfer)));
+/* 拖偏出框外放手唔好令瀏覽器跳頁開片 */
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => e.preventDefault());
+document.addEventListener("paste", e => {
+  const cd = e.clipboardData; if (!cd) return;
+  let files = [...(cd.files || [])];
+  if (!files.length && cd.items)
+    files = [...cd.items].filter(it => it.kind === "file")
+      .map(it => it.getAsFile()).filter(Boolean);
+  if (files.length){ e.preventDefault(); addFiles(files); }
+});
+els.sortBtn.addEventListener("click", () => {
+  queue.sort((a, b) => naturalCompare(a.file.name, b.file.name)); render();
+});
+els.clearBtn.addEventListener("click", () => { queue = []; clearOutputs(); lastLog = null; els.logCard.hidden = true; render(); });
+document.querySelectorAll(".langs button").forEach(b =>
+  b.addEventListener("click", () => { lang = b.dataset.lang; saveSettings(); render(); }));
+
+/* ---------- 設定保存 ---------- */
+function saveSettings(){
+  try { localStorage.setItem("video-batch", JSON.stringify(
+    { lang, mode:els.mode.value, share720:els.share720.checked })); } catch (_) {}
+}
+function loadSettings(){
+  try {
+    const s = JSON.parse(localStorage.getItem("video-batch") || "null");
+    if (!s) return;
+    if (I18N[s.lang]) lang = s.lang;
+    if (["both","compat","share"].includes(s.mode)) els.mode.value = s.mode;
+    els.share720.checked = !!s.share720;
+  } catch (_) {}
+}
+els.mode.addEventListener("change", saveSettings);
+els.share720.addEventListener("change", saveSettings);
+
+/* ---------- 執行批次 ---------- */
+function uniqueOutName(item, mode, used){
+  let base = item.file.name.replace(/\.[^.]+$/, "")
+    .replace(/[\\\/:*?"<>|\u0000-\u001F\u007F]/g, "_")
+    .replace(/^[. ]+|[. ]+$/g, "");
+  base = [...base].slice(0, 90).join("").replace(/^[. ]+|[. ]+$/g, "") || "video";
+  if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i.test(base)) base = "_" + base;
+  const suffix = mode === "compat" ? "_mp4" : "_share";
+  let cand = base + suffix + ".mp4", n = 2;
+  while (used.has(cand.toLowerCase())) cand = base + suffix + "_" + (n++) + ".mp4";
+  used.add(cand.toLowerCase());
+  return cand;
+}
+async function runBatch(){
+  if (running || !queue.length) return;
+  running = true; cancelRequested = false; render(); /* 先鎖, 防雙擊雙批次 */
+  try {
+  await probeChain;
+  converting = true; pool.reset();
+  lastLog = null; els.log.textContent = ""; els.logCard.hidden = true;
+  const modeSel = els.mode.value, share720 = els.share720.checked;
+  const modes = modeSel === "both" ? ["compat", "share"] : [modeSel];
+  const tasks = [];
+  for (const item of queue){
+    item.status = "pending"; item.error = ""; item.errorKeys = [];
+    item.progress = 0; item.statusText = "";
+    for (const mode of modes) tasks.push({ item, mode, progress:0, state:"pending" });
+  }
+  const batchItems = new Set(queue);
+  const usedNames = new Set(outputs.map(o => o.name.toLowerCase()));
+  let ok = 0, fail = 0;
+  const t0 = Date.now();
+  els.barWrap.hidden = false;
+  const updateOverall = () => {
+    const done = tasks.filter(x => ["done","error","cancelled"].includes(x.state)).length;
+    const frac = tasks.reduce((a, x) =>
+      a + (["done","error","cancelled"].includes(x.state) ? 1 : clamp01(x.progress)), 0) / tasks.length;
+    els.barFill.style.width = Math.round(frac * 100) + "%";
+    const cur = tasks.find(x => x.state === "processing");
+    let txt = t("progress", { i:done, n:tasks.length,
+      name:cur ? cur.item.file.name : "" });
+    if (frac > 0.02 && frac < 1){
+      const eta = (Date.now() - t0) / frac * (1 - frac) / 1000;
+      txt += " · " + t("eta", { t:fmtDur(eta) });
+    }
+    els.barText.textContent = txt;
+  };
+  async function runTask(task, allowSeg, segWorkers){
+    task.state = "processing";
+    task.item.status = "processing";
+    render(); updateOverall();
+    try {
+      const blob = await convertTask(task, share720, p => {
+        task.progress = clamp01(p);
+        const mine = tasks.filter(x => x.item === task.item);
+        task.item.progress = mine.reduce((a, x) =>
+          a + (x.state === "done" ? 1 : clamp01(x.progress)), 0) / mine.length;
+        updateOverall();
+        updateItemProgress(task.item); /* 局部更新, 唔重建 DOM 令下載掣按唔到 */
+      }, allowSeg, segWorkers);
+      const name = uniqueOutName(task.item, task.mode, usedNames);
+      const tagKey = task.noAudio ? "noAudioTag"
+        : task.segmented ? "segTag"
+        : (task.remux && task.mode === "compat" ? "remuxTag" : "");
+      outputs.push({ name, blob, url:URL.createObjectURL(blob),
+                     tagKey, tagVars:{ n:task.segs || "" },
+                     tag:tagKey ? t(tagKey, { n:task.segs || "" }) : "" });
+      task.state = "done"; ok++;
+    } catch (e){
+      if (cancelRequested || e.i18nKey === "errCancelled"){
+        task.state = "cancelled";
+      } else {
+      task.state = "error"; fail++;
+        task.item.errorKeys = task.item.errorKeys || [];
+        task.item.errorKeys.push(e.i18nKey
+          ? { key:e.i18nKey, vars:e.i18nVars }
+          : { key:"errConvert", vars:{ ret:-1, detail:"：" + (e.message || e) } });
+        task.item.error = task.item.errorKeys
+          .map(k => t(k.key, k.vars)).join("；");
+      }
+    }
+    const mine = tasks.filter(x => x.item === task.item);
+    if (mine.every(x => ["done","error","cancelled"].includes(x.state))){
+      task.item.status = cancelRequested ? "cancelled"
+        : (mine.some(x => x.state === "error") ? "error" : "done");
+      task.item.progress = 1;
+    }
+    render(); updateOverall();
+  }
+  render(); updateOverall();
+  /* 排程政策: 任務數 >= worker -> 動態消費者批次平行、禁分段 (防雙重並行爆 RAM);
+     任務數 < worker (含單檔兩者模式/兩條長片) -> 容許分段, 每任務分段 worker
+     上限 = floor(WORKERS/任務數), 總並行仍 <= WORKERS, 唔會太保守亦唔爆 */
+  const allowSeg = tasks.length < WORKERS;
+  const segWorkers = Math.max(1, Math.floor(WORKERS / tasks.length));
+  let next = 0;
+  async function consumer(){
+    while (next < tasks.length && !cancelRequested)
+      await runTask(tasks[next++], allowSeg, segWorkers);
+  }
+  await Promise.all(Array.from(
+    { length:Math.min(WORKERS, tasks.length) }, consumer));
+  const skip = tasks.filter(x => x.state === "pending" || x.state === "cancelled").length;
+  for (const item of batchItems)
+    if (item.status === "processing" || item.status === "pending")
+      item.status = cancelRequested ? "cancelled" : item.status;
+  els.barText.textContent = "";
+  if (cancelRequested) logLine("logCancelled", { ok, fail, skip });
+  else if (ok) logLine("logDone", { ok, fail });
+  else logLine("logNoOutput");
+  } finally {
+    converting = false; running = false; pool.reset(); /* 取消後加檔唔死鎖 */
+    render();
+  }
+}
+els.startBtn.addEventListener("click", runBatch);
+els.cancelBtn.addEventListener("click", () => {
+  cancelRequested = true; pool.cancelAll(); render();
+});
+els.zipBtn.addEventListener("click", async () => {
+  if (zipping) return;
+  zipping = true; render();
+  try {
+    const zip = await buildStoreZip(outputs);
+    const url = URL.createObjectURL(zip);
+    const a = document.createElement("a");
+    a.href = url; a.download = "videos.zip";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e){ logLine(e.i18nKey || "errZipTooBig", e.i18nVars); }
+  finally { zipping = false; render(); }
+});
+
+/* ---------- WebCodecs 探測 (v1 只顯示, v2 先做路由) ---------- */
+async function probeWebCodecs(){
+  let ok = false;
+  try {
+    if (typeof VideoEncoder !== "undefined" && VideoEncoder.isConfigSupported){
+      const r = await VideoEncoder.isConfigSupported({
+        codec:"avc1.640028", width:1920, height:1080,
+        bitrate:8000000, framerate:30 });
+      ok = !!(r && r.supported);
+    }
+  } catch (_) {}
+  wcOk = ok; els.wcInfo.textContent = t(ok ? "wcYes" : "wcNo");
+  window.__vb.webcodecs = ok;
+}
+
+/* ---------- 啟動 + 測試掛鈎 ---------- */
+window.__vb = { queue:() => queue, outputs:() => outputs, addFiles,
+  run:runBatch, WORKERS, IS_MOBILE, webcodecs:null,
+  setMode:m => { els.mode.value = m; },
+  setShare720:v => { els.share720.checked = !!v; },
+  setLang:l => { lang = l; render(); },
+  _test:{ fmtDur, uniqueOutName, parseProbe, calcScaledSize, buildStoreZip, pool } };
+loadSettings();
+render();
+probeWebCodecs();
+</script>
+</body>
+</html>
